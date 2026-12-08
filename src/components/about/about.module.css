@@ -200,7 +200,7 @@
   position: relative;
   overflow: hidden;
   background: #000;
-  padding: clamp(80px, 14vh, 160px) clamp(18px, 4vw, 48px) clamp(260px, 50vh, 560px);
+  padding: clamp(80px, 14vh, 160px) clamp(18px, 4vw, 48px) var(--man-pad, clamp(260px, 40vh, 560px)); /* bottom: exactly as tall as the standing man (About.tsx sets --man-pad), so the last point ends above his head */
 }
 .bg {
   position: absolute;
@@ -217,6 +217,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 100%;
+  transform: translate3d(0, var(--man-drop, 0px), 0); /* moves the man down to the bottom of the page (About.tsx sets --man-drop) */
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
 }
@@ -227,7 +228,7 @@
   z-index: 1;
 }
 .processHead {
-  margin: 0 0 clamp(72px, 20vh, 200px) auto; /* gap between the headline and the paragraph under it */
+  margin: 0 0 clamp(48px, 13vh, 150px) auto; /* gap between the headline and the paragraph under it (was up to 200px: the paragraph floated far away from its heading) */
   width: min(100%, 62%);
   font-family: var(--display);
   font-variation-settings: "wdth" 78, "wght" 300;
@@ -239,7 +240,7 @@
   display: block;
 }
 .processIntro {
-  margin-bottom: 120px;
+  margin-bottom: clamp(70px, 12vh, 140px);
   width: min(100%, 30rem);
   font-family: var(--display);
   font-variation-settings: "wdth" 90, "wght" 430;
@@ -250,14 +251,14 @@
 }
 .steps {
   list-style: none;
-  margin: clamp(80px, 16vh, 200px) 0 0;
+  margin: clamp(60px, 12vh, 150px) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(64px, 16vh, 180px);
+  gap: clamp(60px, 14vh, 160px);
 }
 .step {
-  margin-top: 130px;
+  margin-top: clamp(50px, 10vh, 110px);
   width: min(100%, 34rem);
 }
 .left {
@@ -285,7 +286,77 @@
   color: var(--accent, #4c6fff);
 }
 
+/* DESKTOP: the four points zigzag, each one starting a short step below the one before (left, right, left, right), so the last point sits up and to the right
+   of the standing man's head instead of far below. The last row is as tall as the last point, so the space under it is measured exactly. */
+@media (min-width: 1001px) {
+  .steps {
+    --zig: clamp(110px, 10vw, 210px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, var(--zig)) auto;
+    gap: 0;
+    margin-top: clamp(50px, 9vh, 110px);
+  }
+  .step {
+    margin-top: 0;
+    align-self: start;
+  }
+  .left {
+    justify-self: start;
+  }
+  .right {
+    justify-self: end;
+    align-self: start;
+  }
+  .step:nth-child(1) { grid-column: 1; grid-row: 1 / span 2; }
+  .step:nth-child(2) { grid-column: 2; grid-row: 2 / span 2; }
+  .step:nth-child(3) { grid-column: 1; grid-row: 3 / span 2; }
+  .step:nth-child(4) { grid-column: 2; grid-row: 4; margin-right: clamp(0px, 6.5vw, 110px); }
+}
+
+/* "Available now": a small status line with a softly pulsing dot under the last point */
+.live {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  width: fit-content;
+  margin-top: clamp(14px, 2.4vh, 28px);
+  padding: 0.5em 1em;
+  border: 1px solid rgba(111, 140, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(40, 60, 170, 0.14);
+  color: #8fa6ff;
+  font-size: clamp(11px, 0.85vw, 13px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.right .live {
+  margin-left: auto;
+}
+.liveDot {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: #6f8cff;
+  box-shadow: 0 0 0 0 rgba(111, 140, 255, 0.55);
+  animation: livePulse 2.2s ease-out infinite;
+}
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(111, 140, 255, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 0.75em rgba(111, 140, 255, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .liveDot { animation: none; }
+}
+
+
 @media (max-width: 760px) {
+  .lines {
+    animation: none; /* phones: no endless opacity animation on a full-screen SVG */
+  }
+  .liveDot {
+    animation: none;
+  }
   .indent {
     width: 8vw;
   }
