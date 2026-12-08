@@ -26,7 +26,12 @@ const REVEAL = {
   settleVelocity: 0.5, // scrolling must have settled (px / frame) before the ring arms
   idleMs: 90, // the ring starts to drain this long after the last wheel tick
   decayDuration: 0.9, // seconds the ring takes to drain from full
-  fireDuration: 0.18, // seconds from "threshold reached" to the hand-off
+  fireDuration: 0.45, // seconds the ring takes to run from "threshold reached" to completely full (was 0.18: a hard scroll filled it so fast it was never seen)
+  settleMs: 340, // the page must have been at the end this long before the ring starts to count the wheel: the tail of the scroll you arrived with must not fill it
+  settleMsTouch: 420,
+  minFillMs: 700, // from the first bit of ring to the hand-off: the ring is always seen filling, however hard you scroll
+  minFillMsTouch: 500,
+  maxStep: 90, // the most one wheel event can add (a trackpad's coasting tail sends many large events)
   /* --- touch screens only (same numbers as revealEngine.ts; the desktop numbers above are untouched) --- */
   touchSlackPx: 6, // phones: "at the end" may be off by this many px (address bar / sub-pixel scroll positions)
   settleVelocityTouch: 3, // phones: how still the page must be (px / frame) before the ring arms
@@ -66,7 +71,7 @@ const jump = (el: HTMLElement | null) => {
  * Work is its own page: once you are inside it, scrolling up does nothing (you leave with the navbar / buttons).
  * Contact and its own reveal are not touched.
  */
-export default function StackGate({ children }: { children: ReactNode }) {
+export default function StackGate({ children, ready: introReady = true }: { children: ReactNode; ready?: boolean }) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -78,8 +83,10 @@ export default function StackGate({ children }: { children: ReactNode }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const input = useRef<HTMLDivElement>(null);
   const bar = useRef<SVGCircleElement>(null);
+  const holdRef = useRef<HTMLDivElement>(null);   // dark placeholder behind the page while the scene is still being built
+  const labelRef = useRef<HTMLSpanElement>(null);
   const direct = useRef(false);
-  const api = useRef({ exit: (_t: 'about' | 'top' | 'work' | 'contact') => {} });
+  const api = useRef({ exit: (_t: 'about' | 'top' | 'work' | 'contact') => {}, warm: () => {} });
 
   useEffect(() => {
     setMounted(true);
@@ -106,7 +113,12 @@ export default function StackGate({ children }: { children: ReactNode }) {
       ovG: -1, clipV: -1, bootQueued: false, lastMeasure: 0,
       // phones: a finger is on the screen / the page was stopped by hand a moment ago
       touching: false, holdOff: 0, holdN: 0, holdT: 0, bootErr: '', dbgAt: 0,
+      // the placeholder behind the page / the ring's label
+      holdOn: false, label: '[ next page ]',
+      // the ring is only fed once the page has been standing at the end for a moment, and is always seen filling
+      armedSince: 0, settled: false, fillStart: 0,
     };
+    let warmT = 0;
 
     /* ?debug=stack shows a small status box (boot state, scroll numbers) so a problem on a phone can be read off the screen */
     const dbg = /[?&]debug=stack\b/.test(location.search) ? document.createElement('pre') : null;
@@ -132,9 +144,16 @@ export default function StackGate({ children }: { children: ReactNode }) {
           const w = getWorld();
           w.mount(cv.current!);
           setState({ filter: null, hovered: -1 });
-          await w.ensureRing();
+          // never wait forever: a scene that has not started after 15 s is given up on (the visitor is never trapped behind it)
+          await Promise.race([
+            w.ensureRing(),
+            new Promise<never>((_, rej) => window.setTimeout(() => rej(new Error('the Stack scene took too long to start')), 15000)),
+          ]);
           w.ring.showInfo = !matchMedia('(pointer: coarse)').matches;
           w.applyFilter(null);
+          // one hidden draw so the GPU's one-off work is done now, not in the middle of the first pull (it never blocks for more than 6 s)
+          await new Promise<void>((res) => window.setTimeout(res, 250));
+          await Promise.race([w.prewarm(), new Promise<void>((res) => window.setTimeout(res, 6000))]);
           st.sceneReady = true; setReady(true);
           return true;
         } catch (err) { st.bootFailed = true; st.bootErr = err instanceof Error ? err.message : String(err); console.error('[stack] the scene could not start', err); return false; }
@@ -154,6 +173,14 @@ export default function StackGate({ children }: { children: ReactNode }) {
       const run = () => { if (!st.destroyed) void boot(); };
       const w = window as any;
       if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(run, { timeout: 1200 }); else w.setTimeout(run, 250);
+    };
+    /* WARM-UP: once the intro is over and the hero is on screen, build the scene in the background (idle time, a couple of seconds later),
+       so it is long finished by the time anyone scrolls down to the end of About. Before this it only started a screen or two before the end,
+       and a visitor who got there first saw the ring fill with nothing behind it (the blank screen) and the wheel blocked (the stuck scroll). */
+    api.current.warm = () => {
+      if (st.destroyed || st.bootQueued || st.bootP) return;
+      window.clearTimeout(warmT);
+      warmT = window.setTimeout(bootSoon, coarse ? 3200 : 2200);
     };
     const unlockFor = (ms = 1600) => { st.unlockUntil = performance.now() + ms; };
     /* PHONES: a finger flick keeps the page coasting after the finger is up. Setting the scroll position every frame fights that
@@ -195,7 +222,11 @@ export default function StackGate({ children }: { children: ReactNode }) {
       if (st.sceneOn && st.sceneReady) { getWorld().setMode('off'); }
       st.sceneOn = false;
     };
-    const hideAll = () => { setOverlay(0); setClip(0); hideScene(); st.shown = false; };
+    const setHold = (on: boolean) => {
+      if (st.holdOn === on) return; st.holdOn = on;
+      if (holdRef.current) holdRef.current.style.visibility = on ? 'visible' : 'hidden';
+    };
+    const hideAll = () => { setOverlay(0); setClip(0); hideScene(); setHold(false); st.shown = false; };
 
     /* ───────── open / close ───────── */
     const closeNow = () => {
@@ -213,7 +244,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
       document.documentElement.setAttribute('data-sr-open', ''); // read by the phone dock (which page is current)
       // the page is now fully lifted away: keep it that way (hidden, so it costs nothing), and put the Stack's own layer on top
       panel.style.clipPath = 'inset(0px 0px 100% 0px)'; panel.style.visibility = 'hidden'; panel.style.willChange = '';
-      st.ovG = -1; setOverlay(0);
+      st.ovG = -1; setOverlay(0); setHold(false);
       smooth.lenis?.stop();
       setOpen(true);
       void boot().then((ok) => {
@@ -240,6 +271,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
       const lenis = smooth.lenis, H = innerHeight, now = performance.now();
       const scroll = lenis ? lenis.scroll : window.scrollY;
       const free = now < st.unlockUntil;
+      if (scroll > 40 && !st.bootQueued && !st.bootP && !st.bootFailed) bootSoon();   // the visitor has left the hero: make sure the scene is on its way
 
       // layout numbers are cached; refresh them now and then, and ALWAYS right before acting on them (a stale number is what made the page jump)
       // (only while the page is at rest: a forced layout read in the middle of the pinned About scene is a visible hitch)
@@ -255,7 +287,8 @@ export default function StackGate({ children }: { children: ReactNode }) {
       const dist = limitY - scroll;
       if (st.inWork || st.bootFailed || (dist > H * 1.6 && st.progress === 0 && !st.fired)) { if (st.shown) hideAll(); return; }
       st.shown = true;
-      if (dist < H * (coarse ? 4 : 2.2)) bootSoon(); // build the scene a little before it is needed (phones are slower: earlier)
+      if (dist < H * 1.2) { if (!st.bootP && !st.bootFailed) void boot(); }   // close to the end and still not built: start NOW (not when the browser is idle)
+      else if (dist < H * (coarse ? 4 : 2.2)) bootSoon();                      // a little before it is needed (phones are slower: earlier)
 
       // keep a fast flick from carrying you past the end of About (the Stack must open first).
       // Phones: a finger flick keeps coasting with NO input events after the finger is up, so there the guard never times out.
@@ -265,13 +298,27 @@ export default function StackGate({ children }: { children: ReactNode }) {
       const pBottom = st.rootBottom - st.bandH - scroll;            // bottom edge of About, in screen px
       const g = st.bandH > 0 ? clamp((H - pBottom) / st.bandH) : 0;  // how much of the band has scrolled in
       setOverlay(g);
+      // the scene is not ready yet: a dark placeholder sits behind the lifting page (never a blank screen) and the ring says so
+      const waiting = (g > 0 || st.fired) && !st.sceneReady && !st.bootFailed;
+      setHold(waiting);
+      const want = waiting && st.progress > 0.02 ? '[ loading ]' : '[ next page ]';
+      if (st.label !== want && labelRef.current) { st.label = want; labelRef.current.textContent = want; }
 
       const velocity = lenis ? lenis.velocity : scroll - st.prevScroll; st.prevScroll = scroll;
       /* Phones: the strict desktop checks never pass there (the address bar changes the screen height while you scroll and positions are
          fractional), so the ring never armed. Same rules, with a few pixels of slack and a calmer "page is still" test. */
       const atEnd = scroll >= limitY - (coarse ? REVEAL.touchSlackPx : 1.5);
-      const wiped = coarse ? st.bandH > 0 && g >= 1 - REVEAL.touchSlackPx / st.bandH : g >= 0.999;
+      // "fully at the end" now allows 2.5 px of slack on desktop too (as phones always did). It used to need g >= 0.999, i.e. within a quarter of a pixel
+      // of the very end: the browser rounds the scroll position, so a pixel short left the ring unable to start at all (the ring "never comes", scroll stuck).
+      const wiped = st.bandH > 0 && g >= 1 - (coarse ? REVEAL.touchSlackPx : 2.5) / st.bandH;
       st.armed = !st.fired && wiped && atEnd && Math.abs(velocity) <= (coarse ? REVEAL.settleVelocityTouch : REVEAL.settleVelocity);
+      /* FIRST VISIT: you arrive at the end with the momentum of a hard scroll, and a trackpad keeps sending wheel events for a second after your
+         fingers stop. Those used to fill the ring in a few frames and the Stack opened before the ring could even be seen. Now input only counts once
+         the page has stood at the end for a moment ("settled"). */
+      if (st.armed) { if (!st.armedSince) st.armedSince = now; } else st.armedSince = 0;
+      st.settled = st.armed && now - st.armedSince >= (coarse ? REVEAL.settleMsTouch : REVEAL.settleMs);
+      // the ring was full but the scene was not ready and the visitor has since left the end of About: let the ring drain again
+      if (st.latched && !st.fired && !st.sceneReady && !st.armed) st.latched = false;
       if (!st.latched && st.s >= threshold) { st.latched = true; st.s = threshold; }
       if (st.latched) st.n = Math.min(threshold, st.n + (threshold / REVEAL.fireDuration) * dt);
       else {
@@ -280,7 +327,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
       }
       st.progress = clamp(st.n / threshold);
       if (bar.current) bar.current.style.strokeDashoffset = String(CIRC * (1 - st.progress));
-      if (!st.fired && st.n >= threshold) fire();
+      if (!st.fired && st.n >= threshold && now - st.fillStart >= (coarse ? REVEAL.minFillMsTouch : REVEAL.minFillMs)) fire();   // the ring is always seen filling
 
       // the window under the page: its top edge rises from About's bottom edge to just above the screen
       const e = st.fired ? st.exp.v : st.progress * REVEAL.preview;
@@ -305,8 +352,10 @@ export default function StackGate({ children }: { children: ReactNode }) {
 
     /* ───────── input: hold the end of About, count the pull ───────── */
     const add = (d: number) => {
-      if (!st.armed || st.fired || d <= 0) return;
-      st.s = Math.min(threshold, st.s + d); st.lastInput = performance.now();
+      if (!st.settled || st.fired || d <= 0) return;
+      const t = performance.now();
+      if (st.s < 1) st.fillStart = t;                                   // the ring starts to fill now
+      st.s = Math.min(threshold, st.s + Math.min(d, coarse ? 400 : REVEAL.maxStep)); st.lastInput = t;
     };
     const block = (e: Event) => { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); };
     const atEndZone = (scroll: number) => { const L = st.rootBottom - innerHeight; return scroll >= L - (coarse ? REVEAL.touchSlackPx + 3 : 3) && scroll <= L + 160; };
@@ -319,6 +368,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
       if (st.inWork) { if (dy < 0 && scroll <= st.workTop + 1) block(e); return; }
       if (st.bootFailed) return;
       if (atEndZone(scroll) && dy > 0) {
+        if (!st.bootP && !st.bootFailed) void boot();   // pulling at the end of About: make sure the scene is being built
         block(e);
         const L = st.rootBottom - innerHeight; if (scroll > L + 1) clampTo(L);
         add(dy);
@@ -429,7 +479,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
 
     return () => {
       st.destroyed = true;
-      gsap.ticker.remove(tick); gsap.killTweensOf(st.exp); window.clearTimeout(again);
+      gsap.ticker.remove(tick); gsap.killTweensOf(st.exp); window.clearTimeout(again); window.clearTimeout(warmT);
       window.removeEventListener('wheel', onWheel, true);
       window.removeEventListener('touchstart', onTouchStart, true);
       window.removeEventListener('touchmove', onTouchMove, true);
@@ -449,6 +499,11 @@ export default function StackGate({ children }: { children: ReactNode }) {
       if (st.bootP) { st.bootP = null; st.sceneReady = false; getWorld().dispose(); }
     };
   }, [mounted]);
+
+  // the intro is over: build the scene quietly in the background
+  useEffect(() => {
+    if (mounted && introReady) api.current.warm();
+  }, [mounted, introReady]);
 
   // the ring owns wheel / drag only while the Stack is open
   useEffect(() => {
@@ -474,6 +529,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
         createPortal(
           <>
             {/* the scene lives BEHIND the page (z-index -1), like the Contact iframe: the page lifting away uncovers it */}
+            <div ref={holdRef} className="sr-hold" aria-hidden />
             <canvas ref={cv} className={`sr-bg${open ? ' sr-bg--front' : ''}`} aria-hidden />
             {open && <div className="sr-backdrop" aria-hidden />}
             <div ref={overlayRef} className="sr-root sr-pull" style={{ visibility: 'hidden' }}>
@@ -481,7 +537,7 @@ export default function StackGate({ children }: { children: ReactNode }) {
                 <p className="sr-pull__top sr-mono"><span>(Just</span><span>Continue</span><span>to</span><span>reveal)</span></p>
                 <a ref={ringLinkRef} href="#stack" className="sr-pull__ring" tabIndex={-1}>
                   <ProgressRing barRef={bar} />
-                  <span className="sr-pull__next sr-mono">[ next page ]</span>
+                  <span ref={labelRef} className="sr-pull__next sr-mono">[ next page ]</span>
                 </a>
                 <p className="sr-pull__title">Stack</p>
               </div>
