@@ -37,6 +37,11 @@ html.is-paginating, html.is-paginating * { cursor: grabbing !important; }
   z-index: 14;
 }
 
+/* shown only while the scene is still being built: a dark, softly lit floor behind the lifting page, so it is never an empty black hole */
+.sr-hold {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; visibility: hidden;
+  background: radial-gradient(90% 55% at 50% 68%, #11143a 0%, #080920 48%, #050507 100%);
+}
 /* the WebGL canvas sits BEHIND the page (z-index -1), exactly like the Contact iframe: the page lifting away uncovers it */
 .sr-bg {
   position: fixed;
@@ -200,3 +205,10 @@ html[data-sg-lock] { overflow: hidden !important; }
   .sr-fmenu--sub .sr-fmenu__items { max-height: max(calc(100svh - 21rem), 11rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 @keyframes subInUp { 0% { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+/* PHONES ONLY (768px and below, the same width the scene itself uses for its phone mode): the name of the card at the front of the ring is shown
+   large and clear at the top, because phones have no hover and the name printed on the card is small. Desktop and tablets are untouched. */
+@media (max-width: 768px) {
+  .sr-p-headline { top: max(2rem, calc(env(safe-area-inset-top, 0px) + 1.25rem)); gap: .75rem; }
+  .sr-p-headline__title { font-size: 2.875rem; text-shadow: 0 2px 22px rgba(4, 1, 15, .85); }
+  .sr-p-headline__desc { font-size: .8125rem; line-height: 1.35; width: min(19rem, 78vw); color: rgba(255, 255, 255, .88); text-shadow: 0 1px 14px rgba(4, 1, 15, .9); }
+}
