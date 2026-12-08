@@ -1,376 +1,384 @@
-.introRoot {
+/* Uses the same tokens as hero.module.css (--ink, --moon, --accent, --display).
+   --about-hue now only recolours the falling-man GIF (the standing figure uses the pre-made
+   standing-blue.webp). Set --about-hue: 0deg to get that GIF back in its original red. */
+.about {
+  --hue: var(--about-hue, 225deg);
   position: relative;
-  z-index: 100; /* stacks above the hero, which is already mounted underneath */
+  overflow-x: clip;
+  /* plain ink, as before. The hero's field is drawn above this (z-index 1) and fades out
+     into it, so nothing from behind the page can show through. */
+  background: var(--ink, #04010f);
+  color: var(--moon, #eceaf5);
+}
+.about [data-w] {
+  display: inline-block;
+}
+.script {
+  font-family: var(--font-script), cursive;
+  font-weight: 400;
+  font-variation-settings: normal;
+  font-size: 1.15em;
+}
+.tint {
+  filter: hue-rotate(var(--hue));
 }
 
-.introRoot::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.35;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .09 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+/* ---------- 1. statement ---------- */
+.statement {
+  /* sits above the hero's field (z-index 1) so the text always stays crisp on top of the lines */
+  position: relative;
+  z-index: 2;
+  /* tighter top padding than before: the lines run behind this paragraph, so it reads as a continuation of the hero */
+ padding: clamp(80px, 13vh, 140px) clamp(18px, 4vw, 48px) clamp(56px, 10vh, 110px);
+}
+.statementText {
+  margin: 0 auto;
+  width: 90%;
+  max-width: none;
+  text-align: center;
+  font-family: var(--display);
+  font-variation-settings: "wdth" 78, "wght" 300;
+  font-size: clamp(1.2rem, 2.8vw, 3rem);
+  line-height: 1.08;
+  text-transform: uppercase;
+  color: var(--accent, #4c6fff);
+}
+.indent {
+  display: inline-block;
+  width: 10vw;
 }
 
-/* solid cover: the hero is already mounted underneath */
-.backdrop {
-  position: fixed;
+/* ---------- 2. word + lines, then the falling-man card (one pinned scene) ---------- */
+.fall {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+.lines {
+  position: absolute;
   inset: 0;
   z-index: 0;
-  background: var(--ink);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* soft glow along the lines only (no bright dot at the drawing end). Set --about-line-glow: 0px to turn it off. */
+  filter: drop-shadow(0 0 var(--about-line-glow, 3px) color-mix(in srgb, var(--accent, #4c6fff) 65%, transparent));
+  animation: lineBreathe 5s ease-in-out infinite;
+}
+@keyframes lineBreathe {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.lines path {
+  fill: none;
+  stroke: var(--about-line, var(--accent, #4c6fff)); /* line colour (your cobalt accent) */
+  stroke-width: var(--about-line-width, 1); /* thickness, in viewBox units (about 0.75px at 1440px wide) */
+  opacity: var(--about-line-opacity, 0.6);
+}
+.bigWord {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--accent, #4c6fff);
+   transform: translateY(-8vh);
+}
+.bigWord .script {
+  display: block;
+  font-size: clamp(5rem, 17vw, 19rem);
+  line-height: 1;
+  white-space: nowrap;
+  /* The script's swashes (the tail of the "d" in Build, the "k" in Break) stick out past the letters' own box. While the word is
+     animating, the browser can cut it at that box, so the box is made wider than the word. The padding is the same on both
+     sides, so the word stays exactly centred. */
+  padding: 0.3em 0.6em;
+  overflow: visible;
 }
 
-/* header */
-.top {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 8;
+/* one beat per word: the big word sits dead centre and its text sits to the right */
+.beat {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.details {
+  position: absolute;
+  right: clamp(24px, 5vw, 72px);
+  top: 60%;
+  width: min(22rem, 26vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--display);
+  font-variation-settings: "wdth" 78, "wght" 420;
+  font-size: clamp(0.95rem, 1.25vw, 1.3rem);
+  line-height: 1.25;
+  /* white, as in the original version. Set --about-side-color to make it blue, e.g. var(--accent). */
+  color: var(--about-side-color, #ffffff);
+}
+.details li {
+  margin: 0 0 0.25em;
+}
+.card {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #000;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tear {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+}
+.tear img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fallCopy {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: calc(20px + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 96px) 0;
-  font: 500 0.72rem/1 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+  gap: 24px;
+  padding: clamp(18px, 4vw, 48px);
+  pointer-events: none;
 }
-.brand {
-  font: 400 1.4rem/1 var(--serif);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--moon);
-}
-
-/* stages */
-.stage {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  overflow: auto;
-  padding: calc(84px + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 96px) calc(64px + env(safe-area-inset-bottom, 0px));
-}
-.inner {
-  margin: auto 0;
-  width: min(1240px, 100%);
-}
-.s1 .inner {
-  margin: auto;
-  max-width: 520px;
-  text-align: center;
-}
-
-/* page 1: small, centered */
-.q {
+.fallHeading {
   margin: 0;
-  font: 400 clamp(1.9rem, 4.8vw, 3.4rem) / 1.2 var(--serif);
-  letter-spacing: -0.015em;
-}
-.mk {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: top;
-  padding: 0.04em 0.06em 0.12em 0;
-}
-.mk > span {
-  display: inline-block;
-  transform: translateY(112%);
-}
-.q em {
-  font-style: italic;
+  font-family: var(--display);
+  font-variation-settings: "wdth" 78, "wght" 560;
+  font-size: clamp(2.4rem, 7.2vw, 8rem);
+  line-height: 0.92;
   letter-spacing: -0.01em;
 }
-.who {
-  margin: clamp(22px, 5vh, 42px) auto 0;
-  max-width: 380px;
-  opacity: 0;
+.fallSide {
+  margin: 0;
+  max-width: 18ch;
+  text-align: right;
+  font-family: var(--display);
+  font-variation-settings: "wdth" 78, "wght" 420;
+  font-size: clamp(1.1rem, 2.2vw, 2.2rem);
+  line-height: 1.1;
 }
-.vh {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-.inrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
-.name {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  padding: 0.1em 0;
-  color: var(--moon);
-  caret-color: var(--cobalt);
-  text-align: center;
-  font: italic 400 clamp(1.3rem, 3vw, 1.7rem) / 1.25 var(--serif);
-  letter-spacing: -0.005em;
-}
-.name::placeholder {
-  color: rgba(237, 234, 225, 0.32);
-}
-.uline {
+.mask {
   display: block;
-  width: 100%;
-  height: 10px;
-  overflow: visible;
-  margin-top: 2px;
-}
-.uline path {
-  fill: none;
-  stroke: var(--moon);
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke 0.3s;
-}
-.who:focus-within .uline path {
-  stroke: var(--cobalt);
-}
-.go {
-  flex: none;
-  width: clamp(38px, 5.5vw, 46px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1.5px solid var(--line);
-  background: transparent;
-  color: var(--moon);
-  display: grid;
-  place-items: center;
-  transition: background 0.3s, color 0.3s, border-color 0.3s, transform 0.3s;
-}
-.go svg {
-  width: 38%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 0.3s;
-}
-.who.has .go {
-  background: var(--cobalt);
-  border-color: var(--cobalt);
-  color: #fff;
-}
-.go:hover {
-  transform: scale(1.06);
-}
-.go:hover svg {
-  transform: translateX(3px);
-}
-.hint {
-  min-height: 1.4em;
-  margin: 12px 0 0;
-  font: 500 0.7rem/1.4 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: center;
-}
-.tip {
-  position: fixed;
-  left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  z-index: 8;
-  transform: translateX(-50%);
-  opacity: 0;
-  white-space: nowrap;
-  font: 500 0.72rem/1 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-/* the opening ring canvas (created on <body> by createRing in Intro.tsx) */
-.ring {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2000;
-  pointer-events: none;
-}
-
-/* the cursor smoke canvas (inside the intro, behind the text) */
-.smoke {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* ---------- the loading screen: the contact scene's loader (same layout and text styles) ---------- */
-@font-face {
-  font-family: "Intro Plex Mono";
-  src: url("/contact-scene/fonts/IBMPlexMono-Medium-Latin1.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-.loader {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  padding-bottom: 1.25rem;
-  font: 500 0.75rem/1.25 "Intro Plex Mono", "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-  text-transform: uppercase;
-  color: #fff;
-}
-.lContainer {
-  box-sizing: border-box;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  padding: 0 3rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 1rem;
-}
-.lContent {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 100%;
-  padding: 0 1rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  text-align: center;
-}
-.lGreeting {
-  margin: 0;
-}
-
-.lText {
-  margin: 0;
-  width: 100%;
-  max-width: 16.875rem;
-}
-.lProgress {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-.lBar {
-  position: relative;
-  width: 100%;
-  height: 0.125rem;
-  border-radius: 0.0625rem;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.16);
+  padding: 0.04em 0.1em 0.14em;
+  margin: 0 -0.1em;
 }
-.lBarFill {
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.12s linear;
-}
-.lWait {
-  width: 100%;
-  display: grid;
-  grid-auto-flow: row;
-  grid-template-columns: repeat(12, 1fr);
-  column-gap: 1rem;
-  color: #8b87a8;
-}
-.lWait span:nth-child(1) {
-  grid-column: 1 / span 1;
-}
-.lWait span:nth-child(2) {
-  grid-column: 4 / span 2;
+.maskIn {
   display: block;
 }
-.lWait span:nth-child(2)::after {
-  content: "";
+
+/* ---------- 3. process ---------- */
+.process {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  padding: clamp(80px, 14vh, 160px) clamp(18px, 4vw, 48px) clamp(150px, 22vh, 340px); /* bottom: when the page stops at the Stack pull-down, the last point sits around the middle of the screen (it was 50vh, which pushed it off the top) */
+}
+.bg {
   position: absolute;
-  animation: introDots 1s steps(4) infinite;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%; /* covers the whole section, whatever its height is after your spacing edits */
+  z-index: 0;
+  will-change: transform;
 }
-.lWait span:nth-child(3) {
-  grid-column: 7 / span 1;
+.bg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
 }
-.lWait span:nth-child(4) {
-  grid-column: 8 / span 1;
+.processHead,
+.processIntro,
+.steps {
+  position: relative;
+  z-index: 1;
 }
-.lWait span:nth-child(5) {
-  grid-column: 10 / span 1;
-    color: var(--cobalt);
+.processHead {
+  margin: 0 0 clamp(48px, 13vh, 150px) auto; /* gap between the headline and the paragraph under it (was up to 200px: the paragraph floated far away from its heading) */
+  width: min(100%, 62%);
+  font-family: var(--display);
+  font-variation-settings: "wdth" 78, "wght" 300;
+  font-size: clamp(1.8rem, 4vw, 5rem);
+  line-height: 1.05;
+  color: var(--accent, #4c6fff);
 }
-.lWait span:nth-child(6) {
-  grid-column: 11 / span 1;
-  color: #fff;
+.processScript {
+  display: block;
 }
-.lWait span:nth-child(7) {
-  grid-column: 12 / span 1;
-  justify-self: end;
-    color: #fff;
+.processIntro {
+  margin-bottom: 120px;
+  width: min(100%, 30rem);
+  font-family: var(--display);
+  font-variation-settings: "wdth" 90, "wght" 430;
+  font-size: clamp(0.85rem, 1.15vw, 1.3rem);
+  line-height: 1.2;
+  text-align: left;
+  color: var(--accent, #4c6fff);
 }
-@keyframes introDots {
-  0%,
-  20% {
-    content: "";
+.steps {
+  list-style: none;
+  margin: clamp(80px, 16vh, 200px) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(64px, 16vh, 180px);
+}
+.step {
+  margin-top: 130px;
+  width: min(100%, 34rem);
+}
+.left {
+  align-self: flex-start;
+}
+.right {
+  align-self: flex-end;
+  text-align: right;
+}
+.stepTitle {
+  margin: 0 0 0.3em;
+  font-family: var(--font-script), cursive;
+  font-weight: 400;
+  font-size: clamp(3rem, 7vw, 8rem);
+  line-height: 1;
+  color: var(--accent, #4c6fff);
+}
+.stepBody {
+  margin: 0;
+  font-family: var(--display);
+  font-variation-settings: "wdth" 70, "wght" 390;
+  font-size: clamp(1.1rem, 1.9vw, 1.3rem);
+  line-height: 1.15;
+  opacity: 0.85;
+  color: var(--accent, #4c6fff);
+}
+
+/* the last point stays clear of the assistant's orb in the bottom-right corner */
+.right:last-child {
+  margin-right: clamp(0px, 5vw, 96px);
+}
+
+@media (max-width: 760px) {
+  .lines {
+    animation: none; /* phones: no endless opacity animation on a full-screen SVG */
   }
-  40% {
-    content: ".";
+  .indent {
+    width: 8vw;
   }
-  60% {
-    content: "..";
+  .details {
+    right: auto;
+    left: 0;
+    width: 100%;
+    top: 66%;
+    padding: 0 18px;
+    text-align: center;
   }
-  80%,
-  100% {
-    content: "...";
+  .fallCopy {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 32px;
+  }
+  .fallSide {
+    align-self: flex-end;
+  }
+  .processHead,
+  .step {
+    width: 100%;
   }
 }
-@media (max-width: 1024px) {
-  .lContainer {
-    padding: 0 2rem;
-  }
-  .lWait {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .lWait span:nth-child(2) {
-    grid-column: 2 / span 1;
-    white-space: nowrap;
-    width: calc(100% + 3ch);
-  }
-  .lWait span:nth-child(3),
-  .lWait span:nth-child(4),
-  .lWait span:nth-child(6) {
+
+/* reduced motion: no pinning or drawing, so show the finished lines with the three words one under another, each with its details */
+@media (prefers-reduced-motion: reduce) {
+  .card {
     display: none;
   }
-  .lWait span:nth-child(5) {
-    grid-column: 3 / span 1;
-    justify-self: end;
+  .fall {
+    height: auto;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4vh;
+    padding: 12vh 0;
   }
-  .lWait span:nth-child(7) {
-    grid-column: 4 / span 1;
+  .beat {
+    position: relative;
+    inset: auto;
+  }
+  .bigWord {
+    position: relative;
+    inset: auto;
+  }
+  .details {
+    position: static;
+    width: auto;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .lines {
+    animation: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .go,
-  .go svg {
-    transition: none;
+
+
+.lines {
+  filter: none;
+  will-change: opacity;
+  transform: translateZ(0);
+}
+.lines path[data-glow] {
+  stroke-width: calc(var(--about-line-width, 1) * 6);  
+  opacity: var(--about-glow-opacity, 0.14);            
+}
+.bigWord .script,
+.details li {
+  will-change: transform, opacity;
+}
+
+/* ---------- the portrait copy of the lines (phones held upright only) ---------- */
+.linesP {
+  display: none;
+  /* the tall frame is scaled down more than the wide one, so the stroke is thicker in its own units to look the same on screen */
+  --about-line-width: 1.7;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .lines {
+    display: none;
+  }
+  .lines.linesP {
+    display: block;
   }
 }
