@@ -53,6 +53,43 @@ class World {
     return this.ringReady;
   }
 
+  /* WARM-UP. The very first time the scene is drawn the GPU has a lot of one-off work to do: compile every shader (the glass, the slabs and the
+     reflective floor are big), upload the card pictures and build the multisampled render target. That used to happen in the middle of the first pull,
+     which is why the Stack stuttered or seemed not to open the first time and was fine afterwards. Here the same work is done early, in the background,
+     with the canvas hidden: compile, upload every texture, draw one frame, then read one pixel back so the browser really finishes it now. */
+  private warmP: Promise<void> | null = null;
+  prewarm(): Promise<void> {
+    if (this.warmP) return this.warmP;
+    if (!this.renderer || !this.ring) return Promise.resolve();
+    const r = this.renderer, scene = this.ring.scene, cam = this.ring.camera;
+    this.warmP = (async () => {
+      try {
+        if (this.mode === 'off') this.canvas.style.visibility = 'hidden';
+        await r.compileAsync(scene, cam);
+        await r.compileAsync(this.compScene, this.compCam);
+        const seen = new Set<THREE.Texture>();
+        const upload = (t: unknown) => {
+          const tx = t as THREE.Texture | null | undefined;
+          if (tx && (tx as THREE.Texture).isTexture && !seen.has(tx)) { seen.add(tx); try { r.initTexture(tx); } catch { /* skipped */ } }
+        };
+        scene.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+          (Array.isArray(m) ? m : [m]).forEach((mat) => {
+            if (!mat) return;
+            upload((mat as THREE.MeshBasicMaterial).map);
+            const u = (mat as THREE.ShaderMaterial).uniforms;
+            if (u) for (const k in u) upload(u[k]?.value);
+          });
+        });
+        await new Promise<void>((res) => requestAnimationFrame(() => res()));   // let the page breathe between the steps
+        r.setRenderTarget(this.rt); r.render(scene, cam);
+        r.setRenderTarget(null); r.render(this.compScene, this.compCam);
+        const gl = r.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      } catch (e) { console.warn('[stack] warm-up skipped', e); }
+    })();
+    return this.warmP;
+  }
+
   // ───────── modes ─────────
   setMode(m: Mode) {
     this.mode = m;
