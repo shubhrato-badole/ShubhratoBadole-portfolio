@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { getState, subscribe } from '@/components/stack/lib/store';
 import { getWorld } from '@/components/stack/gl/World';
 import { decodeText, decodeOut } from '@/components/stack/lib/decode';
+import { TECH_COLOR } from '@/components/stack/data';
 
 // The big serif title + one-liner shown bottom-left while a card is hovered (timings from the reference).
 export default function Title() {
@@ -15,6 +16,7 @@ export default function Title() {
     const arrowW = () => A.getBoundingClientRect().width + parseFloat(getComputedStyle(A).marginRight || '0');
     const animIn = (slug: string, title: string, line1: string) => {
       shown = slug; lastChange = performance.now(); T.textContent = title; stopDecode?.();
+      A.style.color = getWorld().mobile ? (TECH_COLOR[slug] ?? '') : ''; // phones: the arrow takes the technology's own colour
       gsap.killTweensOf([L, A, T]); gsap.set(A, { scale: 0 }); gsap.set(T, { x: -arrowW() });
       gsap.fromTo(L, { yPercent: 165 }, { yPercent: 0, duration: 0.7, ease: 'power4.out' });
       gsap.to(A, { scale: 1, duration: 0.45, delay: 0.35, ease: 'back.out(1.7)' });
@@ -26,7 +28,9 @@ export default function Title() {
       gsap.killTweensOf(L); gsap.to(L, { yPercent: -165, duration: 0.7, ease: 'power4.out', onComplete: done });
     };
     const handle = () => {
-      const h = getState().hovered; const tech = getWorld().techAt(h);
+      // desktop: the card under the cursor. PHONES have no hover, so they show the card at the front of the ring (its name used to be only the
+      // few pixels of text printed on the card itself).
+      const s = getState(); const h = getWorld().mobile ? s.active : s.hovered; const tech = getWorld().techAt(h);
       if (tech) {
         clearTimeout(hideTimer);
         if (shown === tech.slug) return;
@@ -43,7 +47,8 @@ export default function Title() {
       }
     };
     const unsub = subscribe(handle);
-    return () => { unsub(); clearTimeout(hideTimer); clearTimeout(swapTimer); stopDecode?.(); gsap.killTweensOf([L, A, T]); };
+    const first = window.setTimeout(handle, 60);   // phones: the first card's name is there from the start, not only after the first swipe
+    return () => { unsub(); clearTimeout(first); clearTimeout(hideTimer); clearTimeout(swapTimer); stopDecode?.(); gsap.killTweensOf([L, A, T]); };
   }, []);
   return (
     <div className="sr-p-headline" ref={root} aria-hidden="true">
