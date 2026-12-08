@@ -823,13 +823,15 @@ export default function Intro({ onComplete }: IntroProps) {
       const id = ++S.run;
       S.skip = false;
       resetUI();
-      let stored = '';
+      // The name box always starts EMPTY. It used to be filled in with the name saved from the last visit (and the name was saved in the
+      // browser's localStorage every time); nothing else on the site uses it, so it is cleared here and no longer stored.
       try {
-        stored = window.localStorage.getItem('visitorName') || '';
+        window.localStorage.removeItem('visitorName');
       } catch { }
       try {
-        await sleep(250, id);
-        await Promise.all(
+        await sleep(200, id);
+        // the name rises...
+        const markDone = Promise.all(
           $$('.' + styles.mk + ' > span').map((el, i) =>
             play(el, [{ transform: 'translateY(112%)' }, { transform: 'translateY(0)' }], {
               duration: 1000,
@@ -838,25 +840,23 @@ export default function Intro({ onComplete }: IntroProps) {
             })
           )
         );
-        chk(id);
-        await Promise.all([
-          play(who, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'translateY(0)' }], {
-            duration: 700,
+        // ...and the box starts coming in while it is still rising (it used to wait for the name to finish, then for its own fade and underline)
+        await sleep(620, id);
+        const boxDone = Promise.all([
+          play(who, [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'translateY(0)' }], {
+            duration: 800,
+            easing: 'cubic-bezier(.22,1,.36,1)',
           }),
           play($('.' + styles.uline + ' path')!, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
-            duration: 1100,
-            easing: 'ease-out',
+            duration: 1000,
+            easing: 'cubic-bezier(.45,0,.2,1)',
           }),
         ]);
+        await sleep(450, id);
+        input.focus({ preventScroll: true });   // ready to type about 1.3 s in (was about 2.8 s)
+        await Promise.all([markDone, boxDone]);
         chk(id);
-        if (stored) {
-          input.value = stored;
-          who.classList.add(styles.has);
-          hint.textContent = 'welcome back. press enter to continue';
-        }
-        input.focus({ preventScroll: true });
-        if (stored) input.select();
-        await sleep(700, id);
+        await sleep(350, id);
         if (!S.skip && !reduce) tipShow();
       } catch (e) {
         if (e !== STALE) throw e;
@@ -888,9 +888,6 @@ export default function Intro({ onComplete }: IntroProps) {
         return;
       }
       S.name = v;
-      try {
-        window.localStorage.setItem('visitorName', v);
-      } catch { }
       startLoading();
     }
     input.addEventListener('input', onInput);
