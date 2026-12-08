@@ -93,7 +93,7 @@ export class RingScene {
   }
 
   async init(quality: 'high' | 'low') {
-    const cw = quality === 'high' ? 432 : 288, ch = quality === 'high' ? 576 : 384;
+    const cw = quality === 'high' ? 432 : 360, ch = quality === 'high' ? 576 : 480; // phones: the cards are drawn bigger now, so their pictures are sharper too (was 288 x 384)
     const [atlas] = await Promise.all([buildAtlas(cw, ch), Promise.race([document.fonts.load('500 24px "IBM Plex Mono"'), new Promise((r) => setTimeout(r, 2500))]).catch(() => {})]); // the font may not hold the start-up up for more than 2.5 s
     const code = buildCodeTexture();
     this.buildSlabs(atlas, code);
@@ -235,7 +235,12 @@ export class RingScene {
     // let the ring know when it is being drawn into the mirror (skips the screen-space side fx there)
     const orig = this.floor.onBeforeRender.bind(this.floor);
     this.floor.onBeforeRender = (r, s, c, g, m, grp) => { this.slabMat.uniforms.uReflPass.value = 1; orig(r, s, c, g, m, grp); this.slabMat.uniforms.uReflPass.value = 0; };
-    // concrete (KTX2/Basis) – loaded in the background, the floor works without it
+    // concrete (KTX2/Basis): loaded in the BACKGROUND and never waited for. It used to be awaited here, so the whole Stack could not start until
+    // three compressed textures had downloaded and decoded; the floor looks right without them and picks them up the moment they arrive.
+    void this.loadFloorTextures();
+  }
+
+  private async loadFloorTextures() {
     try {
       const k = new KTX2Loader().setTranscoderPath('/contact-scene/basis/').detectSupport(this.renderer);
       const [a, n, ro] = await Promise.all(['diff', 'nor_gl', 'rough'].map((x) => k.loadAsync(`/contact-scene/models/projects/floor/ktx/painted_concrete_02_${x}_1k.ktx2`)));
@@ -349,9 +354,16 @@ export class RingScene {
   }
   private layoutCamera() {
     const target = new THREE.Vector3(0, -0.2, this.R - 0.04), home = new THREE.Vector3(0, 0.35, this.R + 3.3);
-    const fov = THREE.MathUtils.clamp((2 * Math.atan((Math.tan((60 * Math.PI) / 360) * 1.6) / this.camera.aspect) * 180) / Math.PI, 30, 80);
-    this.camera.fov = fov;
+    let fov = THREE.MathUtils.clamp((2 * Math.atan((Math.tan((60 * Math.PI) / 360) * 1.6) / this.camera.aspect) * 180) / Math.PI, 30, 80);
     const dir = home.clone().sub(target), s = dir.length(); dir.normalize();
+    /* PHONES ONLY (desktop keeps the lines above exactly): on a portrait phone that formula hits its 80-degree ceiling, which makes the front card only
+       about a third of the screen wide, so the name printed at the bottom of every card came out a few pixels tall. Here the field of view is worked out
+       so the front card fills about 58% of the screen width (its neighbours still show at the sides), which is also what makes the name readable. */
+    if (this.mobile && this.camera.aspect < 0.85) {
+      const half = (this.W / 2) / 0.58 / s;                                       // half the visible width at the card, as a fraction of the distance
+      fov = THREE.MathUtils.clamp((2 * Math.atan(half / this.camera.aspect) * 180) / Math.PI, 30, 80);
+    }
+    this.camera.fov = fov;
     const dist = 10 + (s - 10) * this.approach;
     this.camera.position.copy(target).addScaledVector(dir, dist); this.camera.lookAt(target); this.camera.updateProjectionMatrix();
   }
