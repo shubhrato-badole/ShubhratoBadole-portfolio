@@ -253,6 +253,10 @@
 .in .panel {
   will-change: auto;
 }
+/* built early but not part of the page until Contact opens */
+.panelWait {
+  display: none;
+}
 /* the picture simply ends where the panel begins: one straight edge, no line, no fade */
 /* a breath of lilac light in the top corner */
 .panel::after {
@@ -271,20 +275,18 @@
 }
 
 /* rows rise in one after another once the panel has arrived */
+/* (no blur on these any more: animating a blur on ten rows at once is what made the arrival heavy, above all on phones and Safari) */
 .rv {
   opacity: 0;
   transform: translate3d(0, 22px, 0);
-  filter: blur(6px);
   transition:
-    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  transition-delay: calc(var(--i, 0) * 75ms + 150ms);
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--i, 0) * 55ms + 40ms);
 }
 .in .rv {
   opacity: 1;
   transform: none;
-  filter: none;
 }
 
 /* ------------------------------------------------------------------------------------------- headline */
