@@ -129,17 +129,19 @@ export default function About() {
         // The soft glow along the lines used to be a CSS `filter: drop-shadow` on the whole full-screen SVG, re-computed on every scroll frame
         // while 18 strokes redraw. Now each line gets a wider, fainter copy of itself underneath (same path, same animation): the same soft
         // look with no filter at all.
-        const glows = lineEls.map((p) => {
+        // PHONES held upright skip the glow copies: 18 animated strokes instead of 36 is a clear saving there, and at that size the glow is barely visible.
+        const glows: SVGPathElement[] = portrait ? [] : lineEls.map((p) => {
           const g = p.cloneNode(true) as SVGPathElement;
           g.setAttribute('data-glow', '');
           p.parentNode?.insertBefore(g, p);
           return g;
         });
         undo.push(() => glows.forEach((g) => g.remove()));
+        const withGlow = (p: SVGPathElement, k: number): SVGPathElement[] => (glows[k] ? [p, glows[k]] : [p]);
         // measure each stroke once (user units, so it stays valid at any viewport size) and hide it by offsetting its dash
         const lens = lineEls.map((p, k) => {
           const len = p.getTotalLength();
-          gsap.set([p, glows[k]], { strokeDasharray: len, strokeDashoffset: len });
+          gsap.set(withGlow(p, k), { strokeDasharray: len, strokeDashoffset: len });
           return len;
         });
         gsap.set(card, { yPercent: 100, scale: 0.3 });
@@ -166,7 +168,7 @@ export default function About() {
         // lines: same speed as before, they just begin once Build has grown
         lineEls.forEach((p, k) => {
           tl.fromTo(
-            [p, glows[k]],
+            withGlow(p, k),
             { strokeDashoffset: lens[k] },
             { strokeDashoffset: 0, duration: LINE_TIMING[k][1], ease: 'power2.inOut', immediateRender: false },
             LINE_START + LINE_TIMING[k][0]
@@ -231,12 +233,40 @@ export default function About() {
       return () => undo.forEach((fn) => fn());
     });
 
+    /* THE STANDING MAN SITS UNDER THE LAST POINT. The picture is stretched to cover the whole (very tall) section, which put the man about a
+       fifth of the picture's height above the bottom of the page, level with the last point. Here the picture is moved down so his feet are near the
+       bottom, and the space under the last point is made exactly as tall as he is, so the last point always ends above his head.
+       The picture is 968 x 1625; his head is 22% and his feet 12% up from its bottom edge. (Sizes use the width only, so the address bar of a phone
+       moving up and down while you scroll never re-fits it.) */
+    const procEl = rootRef.current?.querySelector<HTMLElement>('[data-process]') ?? null;
+    let fitW = 0, fitRaf = 0;
+    const fitMan = () => {
+      if (!procEl) return;
+      const W = procEl.clientWidth;
+      if (!W || Math.abs(W - fitW) < 2) return;
+      fitW = W;
+      const gap = Math.min(28, Math.max(10, W * 0.012));   // the last point stands up on the right with its bottom just above the level of his head
+      const feet = W * 0.012;                              // his feet, just above the bottom edge
+      for (let k = 0; k < 3; k++) {                        // the picture's size depends on the section's height, which depends on this padding: settle it
+        const shown = 1625 * Math.max(W / 968, procEl.offsetHeight / 1625);
+        const drop = 0.12 * shown - feet;
+        procEl.style.setProperty('--man-drop', `${drop.toFixed(1)}px`);
+        procEl.style.setProperty('--man-pad', `${(0.22 * shown - drop + gap).toFixed(1)}px`);
+      }
+    };
+    const queueFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitMan); };
+    fitMan();
+    window.addEventListener('resize', queueFit);
+    document.fonts?.ready.then(() => { fitW = 0; fitMan(); });   // before the refresh below, so the scroll triggers measure the final heights
+
     // heights depend on fonts, so re-measure once they load
     const refresh = () => ScrollTrigger.refresh();
     document.fonts?.ready.then(refresh);
     window.addEventListener('load', refresh);
     return () => {
       window.removeEventListener('load', refresh);
+      window.removeEventListener('resize', queueFit);
+      cancelAnimationFrame(fitRaf);
       mm.revert();
     };
   }, []);
@@ -306,15 +336,15 @@ export default function About() {
   <div className={styles.process} data-process>
     <div className={styles.bg} data-process-bg><img src="/about/standing-blue.webp" alt="" /></div>
     <h2 className={styles.processHead} data-process-head>
-      <span data-split>From the First Prototype to the Final Deploy, Every Step Is Built to Create a Dependable</span>
-      <span className={`${styles.script} ${styles.processScript}`} data-split>AI System.</span>
+      <span data-split>I Build, Break and Ship Dependable</span>
+      <span className={`${styles.script} ${styles.processScript}`} data-split>AI Systems.</span>
     </h2>
-    <p className={styles.processIntro} data-process-intro data-split>Every project starts with a question, not an assumption. Through research, architecture and engineering, each stage is built to be measurable, secure and ready to ship.</p>
+    <p className={styles.processIntro} data-process-intro data-split>I&apos;m Shubhrato Badole. I build AI and full-stack systems from the first idea to production, and my cybersecurity training means I break them before anyone else can.</p>
     <ol className={styles.steps}>
-      <li className={`${styles.step} ${styles.left}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Discovery</h3><p className={styles.stepBody} data-step-body data-split>Every system starts with the problem. I dig into the data, the users and the constraints to find what actually needs to be built.</p></li>
-      <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Architecture</h3><p className={styles.stepBody} data-step-body data-split>Retrieval strategy, models, storage, auth. I design the shape of the system first, so the code has somewhere sensible to live.</p></li>
-      <li className={`${styles.step} ${styles.left}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Engineering</h3><p className={styles.stepBody} data-step-body data-split>Agents, APIs and pipelines get built with tests, caching and security in mind. Every layer is made to be fast, observable and safe with data.</p></li>
-      <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Deploy &amp; Evolve</h3><p className={styles.stepBody} data-step-body data-split>Shipping is only the beginning. CI/CD, monitoring and alarms keep it healthy, and real usage tells me what to improve next.</p></li>
+      <li className={`${styles.step} ${styles.left}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Origin</h3><p className={styles.stepBody} data-step-body data-split>Computer Science with a Cybersecurity specialisation, class of 2026. I learned to build software, and to think like whoever is trying to break in.</p></li>
+      <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>In the field</h3><p className={styles.stepBody} data-step-body data-split>Cyber Cell intern at the State Cyber Crime Investigation Unit, Government of Maharashtra, after a digital forensics internship at Crypto Forensic Technology. I have worked where security is the whole job.</p></li>
+      <li className={`${styles.step} ${styles.left}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Systems</h3><p className={styles.stepBody} data-step-body data-split>ResearchMind AI: agentic RAG with hybrid retrieval and reranking, shipped on AWS with CI/CD and alarms, tested on a 200-question set. JobFit: repeat queries cut from 4 seconds to 5 milliseconds. From idea to deploy, I own all of it.</p></li>
+      <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Next system</h3><p className={styles.stepBody} data-step-body data-split>The next system I build should be yours: AI at the core, full-stack software around it, secured and shipped fast. Bring me the hard problem.</p><span className={styles.live}><i className={styles.liveDot} aria-hidden="true" />Available now</span></li>
     </ol>
   </div>
 </section>
