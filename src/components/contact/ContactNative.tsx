@@ -79,6 +79,10 @@ export default function ContactNative() {
   const opening = phase === 'opening';
   const engaged = open || opening;
   const mobile = useSyncExternalStore(subscribeMobile, getMobile, () => false);
+  /* The panel (the form) is built BEFORE it is needed, while the visitor is still reaching the end of Work, and kept out of the layout until the page opens
+     (display: none, see .panelWait). It used to be created at the very moment the camera started to move, so building ~100 elements competed with the
+     first frames of the move, and that is why the pictures arrived and the form lagged behind them. */
+  const panelMounted = open || opening || lakeNear;
 
   const [landed, setLanded] = useState(false); // the pictures may be shown (a Contact button waits until the ring has covered the screen)
   const [seenRaw, setSeen] = useState(false);
@@ -132,7 +136,7 @@ export default function ContactNative() {
   /* the panel is created when the page opens, possibly in the middle of the move: give it the current value before it is painted */
   useIsoLayoutEffect(() => {
     panelRef.current?.style.setProperty('--pp', vals.current.pp);
-  }, [open]);
+  }, [open, panelMounted]);
 
   /* THE PULL: while the visitor pulls (the ring filling) the camera already creeps forward over the lake, in step with the ring; if
      they let go the ring drains and the camera drifts back. When the ring is full the flight below continues from exactly there. */
@@ -149,7 +153,7 @@ export default function ContactNative() {
   /* ---------- the camera move: lake -> tree and chairs, with the panel arriving on the right ---------- */
   const setProgress = useCallback((p: number) => {
     const pe = ease(p);
-    const pp = smoothstep(0.22, 0.8, pe);
+    const pp = smoothstep(0.04, 0.5, pe); // the panel starts sliding in almost at once (it used to wait until a fifth of the move was over) and is in place by the middle of it
     ppRef.current = pe;
     const v = vals.current;
     v.pp = pp.toFixed(4); // the panel
@@ -157,7 +161,7 @@ export default function ContactNative() {
     v.rush = Math.pow(pe, 1.8).toFixed(4); // the lake: the camera speeds up over the water
     v.land = (1 - Math.pow(1 - pe, 2.4)).toFixed(4); // the garden: arrives fast, settles slowly
     writeVars();
-    if (pe > 0.5) setPanelIn(true);
+    if (pe > 0.18) setPanelIn(true); // the rows start to rise as the panel arrives (was: after the middle of the move)
   }, [writeVars]);
 
   const playPan = useCallback(
@@ -313,8 +317,8 @@ export default function ContactNative() {
       <ContactBackdrop ppRef={ppRef} active={backdropOn} mobile={mobile} lake={LAKE_URL} garden={GARDEN_URL} visible={layersOn} />
       <div className={`${styles.shade} ${show ? styles.stageOn : ''}`} aria-hidden />
 
-      {open && (
-        <div ref={panelRef} className={styles.panel} inert={!panelIn}>
+      {panelMounted && (
+        <div ref={panelRef} className={`${styles.panel} ${open ? '' : styles.panelWait}`} inert={!panelIn}>
           <div className={styles.inner}>
             <h2 className={styles.title} aria-label="Let’s build something meaningful">
               <span className={`${styles.l1} ${styles.rv}`} style={rv(0)} aria-hidden>
