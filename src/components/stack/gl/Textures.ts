@@ -5,7 +5,7 @@ export interface AtlasInfo { texture: THREE.CanvasTexture; cols: number; rows: n
 
 /* a picture that fails (or takes more than 15 s) comes back as null and its card stays dark: it must not stop the whole Stack from starting */
 const loadImg = (src: string) => new Promise<HTMLImageElement | null>((res) => {
-  const i = new Image(); const t = window.setTimeout(() => res(null), 15000);
+  const i = new Image(); const t = window.setTimeout(() => res(null), 8000);
   i.onload = () => { window.clearTimeout(t); res(i); }; i.onerror = () => { window.clearTimeout(t); res(null); }; i.src = src;
 });
 
