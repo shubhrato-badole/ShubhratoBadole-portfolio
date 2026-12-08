@@ -53,7 +53,7 @@ export default function Home() {
       {/* inertial scrolling (the reference site's feel); starts once the intro is over */}
       <SmoothScroll enabled={introDone} />
 
-      <StackGate>
+      <StackGate ready={introDone}>
         <About />
       </StackGate>
 
