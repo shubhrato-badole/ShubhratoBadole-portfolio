@@ -336,7 +336,7 @@ export default function About() {
   <div className={styles.process} data-process>
     <div className={styles.bg} data-process-bg><img src="/about/standing-blue.webp" alt="" /></div>
     <h2 className={styles.processHead} data-process-head>
-      <span data-split>I Build, Break and Ship Dependable</span>
+      <span data-split>From the First Prototype to the Final Deploy, Every Step Is Built to Create a Dependable</span>
       <span className={`${styles.script} ${styles.processScript}`} data-split>AI Systems.</span>
     </h2>
     <p className={styles.processIntro} data-process-intro data-split>I&apos;m Shubhrato Badole. I build AI and full-stack systems from the first idea to production, and my cybersecurity training means I break them before anyone else can.</p>
@@ -344,7 +344,7 @@ export default function About() {
       <li className={`${styles.step} ${styles.left}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Origin</h3><p className={styles.stepBody} data-step-body data-split>Computer Science with a Cybersecurity specialisation, class of 2026. I learned to build software, and to think like whoever is trying to break in.</p></li>
       <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>In the field</h3><p className={styles.stepBody} data-step-body data-split>Cyber Cell intern at the State Cyber Crime Investigation Unit, Government of Maharashtra, after a digital forensics internship at Crypto Forensic Technology. I have worked where security is the whole job.</p></li>
       <li className={`${styles.step} ${styles.left}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Systems</h3><p className={styles.stepBody} data-step-body data-split>ResearchMind AI: agentic RAG with hybrid retrieval and reranking, shipped on AWS with CI/CD and alarms, tested on a 200-question set. JobFit: repeat queries cut from 4 seconds to 5 milliseconds. From idea to deploy, I own all of it.</p></li>
-      <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Next system</h3><p className={styles.stepBody} data-step-body data-split>The next system I build should be yours: AI at the core, full-stack software around it, secured and shipped fast. Bring me the hard problem.</p><span className={styles.live}><i className={styles.liveDot} aria-hidden="true" />Available now</span></li>
+      <li className={`${styles.step} ${styles.right}`} data-step><h3 className={styles.stepTitle} data-step-title data-split>Next system</h3><p className={styles.stepBody} data-step-body data-split>The next system I build should be yours: AI at the core, full-stack software around it, secured and shipped fast. Bring me the hard problem.</p></li>
     </ol>
   </div>
 </section>
