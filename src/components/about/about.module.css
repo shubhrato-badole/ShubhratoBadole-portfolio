@@ -240,7 +240,7 @@
   display: block;
 }
 .processIntro {
-  margin-bottom: clamp(70px, 12vh, 140px);
+  margin-bottom: clamp(100px, 17vh, 190px);
   width: min(100%, 30rem);
   font-family: var(--display);
   font-variation-settings: "wdth" 90, "wght" 430;
@@ -290,12 +290,12 @@
    of the standing man's head instead of far below. The last row is as tall as the last point, so the space under it is measured exactly. */
 @media (min-width: 1001px) {
   .steps {
-    --zig: clamp(110px, 10vw, 210px);
+    --zig: clamp(190px, 17vw, 320px);   /* how far each point starts below the one before (was 10vw: too close together) */
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: repeat(3, var(--zig)) auto;
     gap: 0;
-    margin-top: clamp(50px, 9vh, 110px);
+    margin-top: clamp(80px, 14vh, 170px);
   }
   .step {
     margin-top: 0;
