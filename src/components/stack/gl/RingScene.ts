@@ -358,9 +358,9 @@ export class RingScene {
     const dir = home.clone().sub(target), s = dir.length(); dir.normalize();
     /* PHONES ONLY (desktop keeps the lines above exactly): on a portrait phone that formula hits its 80-degree ceiling, which makes the front card only
        about a third of the screen wide, so the name printed at the bottom of every card came out a few pixels tall. Here the field of view is worked out
-       so the front card fills about 58% of the screen width (its neighbours still show at the sides), which is also what makes the name readable. */
+       so the front card fills about 40% of the screen width (its neighbours still show at the sides), which is also what makes the name readable. */
     if (this.mobile && this.camera.aspect < 0.85) {
-      const half = (this.W / 2) / 0.58 / s;                                       // half the visible width at the card, as a fraction of the distance
+      const half = (this.W / 2) / 0.40 / s;                                       // half the visible width at the card, as a fraction of the distance
       fov = THREE.MathUtils.clamp((2 * Math.atan(half / this.camera.aspect) * 180) / Math.PI, 30, 80);
     }
     this.camera.fov = fov;
